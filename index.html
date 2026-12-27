@@ -1,4 +1,5 @@
 <title>MA Teaching Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
@@ -154,6 +155,24 @@ textarea{width:100%;min-height:120px;font:inherit;background:var(--surface);colo
 .chk{display:flex;gap:8px;align-items:flex-start}
 .legend{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:560px){.stat .val{font-size:1.3rem} th,td{padding:6px 8px}}
+.m-only{display:none}
+@media (max-width:760px){
+  table.tl, table.tl tbody{display:block;width:100%}
+  table.tl thead{display:none}
+  .tbl-wrap:has(table.tl){overflow:visible;border:0;background:transparent}
+  table.tl tr{display:grid;grid-template-columns:auto 1fr;column-gap:10px;border:1px solid var(--line);border-radius:12px;margin:0 0 12px;padding:10px 12px;background:var(--surface)}
+  table.tl tr.now{border:2px solid var(--accent)}
+  table.tl td{display:block;border:0;padding:6px 0;min-width:0!important;background:transparent!important}
+  table.tl tr.now{background:var(--accent-soft)} table.tl tr.exam{background:var(--surface-2)} table.tl tr.hol{background:var(--bad-soft)}
+  table.tl td.wk-n{font-weight:700;font-size:1.05rem;text-align:left;padding-bottom:2px}
+  table.tl td.wk-d{font-weight:600;padding-bottom:2px;white-space:normal!important}
+  table.tl td[data-label]{grid-column:1 / -1;border-top:1px dashed var(--line)}
+  table.tl td[data-label]::before{content:attr(data-label);display:block;font-size:.78rem;font-weight:600;color:var(--muted);margin-bottom:4px}
+  table.tl td.m-empty{display:none}
+  table.tl tr.wk17 td[colspan]{grid-column:2}
+  table.tl select, table.tl textarea{width:100%;max-width:100%!important;font-size:16px}
+  .m-only{display:inline}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -633,8 +652,8 @@ function weekRow(a, s){
   const c5b = `${showPrev ? `<span class="small" style="display:block;margin-bottom:4px;color:var(--acc,#0f5c4d)"><b>เริ่มต่อจากสัปดาห์ ${prevUp.week}:</b> ${esc(prevUp.text)}</span>` : ''}<textarea class="note" rows="3" aria-label="สอนถึงหัวข้อไหน สัปดาห์ ${w}" data-slot="${s.id}" data-f="upto" placeholder="สอนถึงหัวข้อไหน เหลืออะไร" ${dis}>${esc(log.upto||'')}</textarea>`;
   const c7 = `<textarea class="note" rows="2" aria-label="Note สัปดาห์ ${w}" data-slot="${s.id}" data-f="note" placeholder="บันทึกเตือนความจำ" ${dis}>${esc(log.note||'')}</textarea>`;
   return `<tr class="${a.curWeek===w?'now':''} ${s.exam?'exam':''} ${hol&&!s.exam?'hol':''}">
-    <td class="num">${w}</td><td style="white-space:nowrap">${thDate(s.date,true)}</td>
-    <td>${c3}</td><td>${c4}</td><td>${c5}</td><td style="min-width:210px">${c5b}</td><td>${c6}</td><td style="min-width:170px">${c7}</td></tr>`;
+    <td class="num wk-n"><span class="m-only">สัปดาห์ </span>${w}</td><td class="wk-d" style="white-space:nowrap">${thDate(s.date,true)}${a.curWeek===w?' <span class="pill acc m-only">สัปดาห์นี้</span>':''}</td>
+    <td data-label="เนื้อหาที่สอน">${c3}</td><td data-label="การสอน (${WEEK_H} ชม.)" class="${c4?'':'m-empty'}">${c4}</td><td data-label="วันหยุด / ประชุม / สอบ">${c5}</td><td data-label="สอนถึง (หัวข้อ / เหลืออะไร)" style="min-width:210px">${c5b}</td><td data-label="คาบชดเชย / ออนไลน์เพิ่ม" class="${c6?'':'m-empty'}">${c6}</td><td data-label="Note" style="min-width:170px">${c7}</td></tr>`;
 }
 
 function vTimeline(a){
@@ -646,7 +665,7 @@ function vTimeline(a){
     <div class="tbl-wrap"><table class="tl">
       <thead><tr><th class="num">สัปดาห์</th><th>วันที่</th><th>เนื้อหาที่สอน</th><th>การสอน (${WEEK_H} ชม.)</th><th>วันหยุด / ประชุม / สอบ</th><th>สอนถึง (หัวข้อ / เหลืออะไร)</th><th>คาบชดเชย / ออนไลน์เพิ่ม</th><th>Note</th></tr></thead>
       <tbody>${rows.join('')}
-      <tr><td class="num">17</td><td colspan="7">สอบปลายภาค ตามตารางสอบของคณะ${state.settings.gradeDue?` · ส่งเกรดภายใน ${thDateY(state.settings.gradeDue)}`:''}</td></tr></tbody>
+      <tr class="wk17"><td class="num wk-n"><span class="m-only">สัปดาห์ </span>17</td><td colspan="7">สอบปลายภาค ตามตารางสอบของคณะ${state.settings.gradeDue?` · ส่งเกรดภายใน ${thDateY(state.settings.gradeDue)}`:''}</td></tr></tbody>
     </table></div>
   </section>`;
 }
