@@ -74,6 +74,9 @@ tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:.85rem}
 tr.now td{background:var(--accent-soft)}
 tr.exam td{background:var(--surface-2)}
+tr.hol td{background:var(--bad-soft)}
+textarea.note{min-height:52px;font-size:.85rem;padding:6px}
+table.tl select{max-width:100%}
 .slot{display:flex;flex-direction:column;gap:4px;min-width:170px}
 .slot .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .codes{display:flex;gap:4px;flex-wrap:wrap}
@@ -173,7 +176,7 @@ textarea{width:100%;min-height:120px;font:inherit;background:var(--surface);colo
       <button role="tab" data-tab="overview">ภาพรวม</button>
       <button role="tab" data-tab="timeline">ไทม์ไลน์ 16 สัปดาห์</button>
       <button role="tab" data-tab="catchup">แผนสอนชดเชย</button>
-      <button role="tab" data-tab="app">คาบแอป DrRachata</button>
+      <button role="tab" data-tab="app">กลุ่มงานที่มาปรึกษา</button>
       <button role="tab" data-tab="content">เนื้อหาและชั่วโมง</button>
     </nav>
   </div>
@@ -184,31 +187,32 @@ textarea{width:100%;min-height:120px;font:inherit;background:var(--surface);colo
 /* ===== ENGINE (pure functions) ===== */
 const UNITS = [
   {code:'U0', short:'ปฐมนิเทศ', title:'ปฐมนิเทศ แนวการสอน ข้อตกลง อธิบายงานกลุ่ม', hours:1, due:'X1', type:'orient'},
-  {code:'C1', short:'Introduction', title:'บทที่ 1 ความรู้ทั่วไปเกี่ยวกับการใช้ข้อมูลบัญชีเพื่อการบริหาร', hours:6, due:'X1', type:'lecture'},
-  {code:'A1', short:'แอป DrRachata ครั้งที่ 1', title:'แอป DrRachata ครั้งที่ 1: แนะนำแอปและโจทย์งานกลุ่ม', hours:1, due:'X1', type:'app'},
+  {code:'C1', short:'Introduction', title:'บทที่ 1 ความรู้ทั่วไปเกี่ยวกับการใช้ข้อมูลบัญชีเพื่อการบริหาร', hours:7, due:'X1', type:'lecture'},
   {code:'C2', short:'Cost concepts and estimation', title:'บทที่ 2 พฤติกรรมต้นทุนและการประมาณต้นทุน', hours:8, due:'X1', type:'lecture'},
   {code:'C3', short:'Absorption and variable costing', title:'บทที่ 3 ระบบต้นทุนเต็มและระบบต้นทุนผันแปร', hours:4, due:'X1', type:'lecture'},
-  {code:'C4', short:'Cost-volume-profit analysis', title:'บทที่ 4 การวิเคราะห์ต้นทุน ปริมาณ และกำไร', hours:6, due:'X2', type:'lecture'},
-  {code:'A2', short:'แอป DrRachata ครั้งที่ 2', title:'แอป DrRachata ครั้งที่ 2: บันทึกต้นทุน จุดคุ้มทุน What-if', hours:2, due:'X2', type:'app'},
+  {code:'C4', short:'Cost-volume-profit analysis', title:'บทที่ 4 การวิเคราะห์ต้นทุน ปริมาณ และกำไร', hours:8, due:'X2', type:'lecture'},
   {code:'C5', short:'Activity-based costing', title:'บทที่ 5 ระบบต้นทุนฐานกิจกรรม', hours:4, due:'X2', type:'lecture'},
   {code:'C6', short:'Profit planning and budgeting', title:'บทที่ 6 การวางแผนกำไรและงบประมาณ', hours:4, due:'X2', type:'lecture'},
   {code:'C7', short:'Flexible budgets and standard costs', title:'บทที่ 7 งบประมาณยืดหยุ่น ต้นทุนมาตรฐาน และการประเมินผลการดำเนินงาน', hours:4, due:'X2', type:'lecture'},
   {code:'C8', short:'Responsibility accounting', title:'บทที่ 8 การประเมินผลการปฏิบัติงานและการบัญชีตามความรับผิดชอบ', hours:4, due:'F', type:'lecture'},
-  {code:'C9', short:'Pricing decisions', title:'บทที่ 9 การกำหนดราคาผลิตภัณฑ์', hours:2, due:'F', type:'lecture'},
-  {code:'A3', short:'แอป DrRachata ครั้งที่ 3', title:'แอป DrRachata ครั้งที่ 3: ABC งบประมาณ ตั้งราคา Feasibility', hours:2, due:'F', type:'app'},
+  {code:'C9', short:'Pricing decisions', title:'บทที่ 9 การกำหนดราคาผลิตภัณฑ์', hours:4, due:'F', type:'lecture'},
   {code:'C10', short:'Relevant information for decisions', title:'บทที่ 10 การใช้ข้อมูลทางการบัญชีเพื่อการตัดสินใจ', hours:4, due:'F', type:'lecture'},
   {code:'C11', short:'Capital budgeting', title:'บทที่ 11 การตัดสินใจรายจ่ายลงทุน', hours:4, due:'F', type:'lecture', cuttable:true},
 ];
 const TEACH_TOTAL = 56;           // 64 h minus two exam weeks
 const FLOOR_TOTAL = 52;           // at least 15 weeks of teaching (one week, 4 h, may be lost)
 const MAX_CUT = 4;
+const WEEK_H = 4;                 // one weekly class: lecture + exercises together
 const DAY_MS = 864e5;
 const parseD = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10));
 const fmtISO = t => new Date(t).toISOString().slice(0,10);
 const addDays = (s, n) => fmtISO(parseD(s) + n*DAY_MS);
 const weekdayOf = s => { const d = new Date(parseD(s)).getUTCDay(); return d === 0 ? 7 : d; }; // 1=Mon..7=Sun
 
-function examWeeks(settings){ return {X1:+settings.x1Week||6, X2:+settings.x2Week||12}; }
+function examWeeks(settings, section){
+  const sx = section || {};
+  return {X1:+sx.x1Week||+settings.x1Week||6, X2:+sx.x2Week||+settings.x2Week||12};
+}
 
 function unitsFor(settings, cut){
   return UNITS.map(u => {
@@ -221,50 +225,58 @@ function unitsFor(settings, cut){
   });
 }
 
+/* One 4-hour class per week (lecture and practice taught together). */
 function buildSlots(settings, section){
-  const ex = examWeeks(settings);
+  const ex = examWeeks(settings, section);
   const slots = [];
   for (let w = 1; w <= 16; w++){
     const monday = addDays(settings.startDate, 7*(w-1));
     const exam = w === ex.X1 ? 'X1' : w === ex.X2 ? 'X2' : null;
-    for (const kind of ['L','P']){
-      const day = kind === 'L' ? +section.lectureDay : +(section.practiceDay || section.lectureDay);
-      slots.push({id:`w${w}${kind}`, week:w, kind, date:addDays(monday, day-1), hours:2, exam});
-    }
+    slots.push({id:`w${w}`, week:w, date:addDays(monday, +section.lectureDay-1), hours:WEEK_H, exam});
   }
   return slots;
 }
 
 function holidayOn(settings, date){ return (settings.holidays||[]).find(h => h.date === date) || null; }
 
-/* Status of one slot: taught | online | partial | cancelled | holiday | unlogged | planned | exam */
+/* Status of one weekly class: taught | online | partial | cancelled | event | holiday | unlogged | planned | exam */
+const EVENTS = {holiday:'วันหยุด', meeting:'ประชุมผู้บริหาร', activity:'กิจกรรมมหาวิทยาลัย', official:'ไปราชการ', leave:'ลาป่วย/ลากิจ', other:'อื่นๆ'};
 function slotStatus(slot, log, settings, today){
   if (slot.exam) return {status:'exam', hours:0};
   if (log && log.status){
-    if (log.status === 'taught' || log.status === 'online') return {status:log.status, hours:2};
-    if (log.status === 'partial') return {status:'partial', hours:Math.max(0, Math.min(2, +log.hours || 0))};
+    if (log.status === 'taught' || log.status === 'online') return {status:log.status, hours:WEEK_H};
+    if (log.status === 'partial') return {status:'partial', hours:Math.max(0, Math.min(WEEK_H, +log.hours || 0))};
     if (log.status === 'cancelled') return {status:'cancelled', hours:0};
   }
+  if (log && log.event && EVENTS[log.event]) return {status:'event', hours:0};
   if (holidayOn(settings, slot.date)) return {status:'holiday', hours:0};
-  if (slot.date < today) return {status:'unlogged', hours:2};
-  return {status:'planned', hours:2};
+  if (slot.date < today) return {status:'unlogged', hours:WEEK_H};
+  return {status:'planned', hours:WEEK_H};
 }
 
-/* Walk events in date order, consuming the unit sequence. */
+/* Walk events in date order, consuming the unit sequence.
+   An event may name the chapter it taught (ev.chap): its hours go to that chapter first, then onward.
+   ev.chap === 'REV' means review or other work that does not count toward any chapter. */
 function simulate(events, units){
   const queue = units.filter(u => u.hours > 0).map(u => ({code:u.code, left:u.hours}));
   const finish = {}, perEvent = {};
-  let qi = 0;
+  const firstOpen = from => { for (let i = from; i < queue.length; i++) if (queue[i].left > 1e-9) return i; return -1; };
   for (const ev of events){
     let h = ev.hours; const codes = [];
-    while (h > 1e-9 && qi < queue.length){
-      const q = queue[qi]; const take = Math.min(h, q.left);
+    if (ev.chap === 'REV'){ perEvent[ev.id] = h > 0 ? ['REV'] : []; continue; }
+    let i = -1;
+    if (ev.chap){ const k = queue.findIndex(q => q.code === ev.chap); if (k >= 0) i = firstOpen(k); }
+    if (i < 0) i = firstOpen(0);
+    while (h > 1e-9 && i >= 0){
+      const q = queue[i]; const take = Math.min(h, q.left);
       q.left -= take; h -= take; if (!codes.includes(q.code)) codes.push(q.code);
-      if (q.left <= 1e-9){ finish[q.code] = ev.date; qi++; }
+      if (q.left <= 1e-9){ finish[q.code] = ev.date; }
+      i = firstOpen(i);
+      if (i < 0) break;
     }
     perEvent[ev.id] = codes;
   }
-  return {finish, perEvent, leftover: queue.slice(qi).reduce((s,q)=>s+q.left,0)};
+  return {finish, perEvent, leftover: queue.reduce((s,q)=>s+q.left,0)};
 }
 
 function analyse(state, sectionId, today){
@@ -276,8 +288,8 @@ function analyse(state, sectionId, today){
   const cut = ((state.cuts||{})[sid]) || 0;
   const units = unitsFor(settings, cut);
   const slots = buildSlots(settings, section);
-  const ex = examWeeks(settings);
-  const examDate = k => slots.find(s => s.week === ex[k] && s.kind === 'L').date;
+  const ex = examWeeks(settings, section);
+  const examDate = k => slots.find(s => s.week === ex[k]).date;
   const lastDate = slots.reduce((m,s)=> s.date > m ? s.date : m, slots[0].date);
   const cps = [
     {key:'X1', name:'สอบเก็บคะแนนครั้งที่ 1', date:examDate('X1'), week:ex.X1},
@@ -285,14 +297,14 @@ function analyse(state, sectionId, today){
     {key:'F',  name:'ครบเนื้อหาสิ้นสัปดาห์ที่ 16', date:addDays(lastDate,1), week:16},
   ];
   const st = slots.map(s => Object.assign({}, s, slotStatus(s, logs[s.id], settings, today), {log:logs[s.id]||null}));
-  const events = st.filter(s => !s.exam).map(s => ({id:s.id, date:s.date, hours:s.hours, ord:s.kind==='L'?0:1}))
+  const events = st.filter(s => !s.exam).map(s => ({id:s.id, date:s.date, hours:s.hours, chap:(s.log&&s.log.chap)||'', ord:0}))
     .concat(makeups.map(m => ({id:m.id, date:m.date, hours:+m.hours||0, ord:2})))
     .sort((a,b)=> a.date < b.date ? -1 : a.date > b.date ? 1 : a.ord - b.ord);
   const sim = simulate(events, units);
 
-  // baseline: every non-exam slot taught, no makeups, full C11
+  // baseline: every teaching week taught except known holidays, no makeups, full C11
   const baseUnits = unitsFor(settings, 0);
-  const baseEvents = slots.filter(s=>!s.exam).map(s=>({id:s.id,date:s.date,hours:2}));
+  const baseEvents = slots.filter(s=>!s.exam).map(s=>({id:s.id,date:s.date,hours:holidayOn(settings,s.date)?0:WEEK_H}));
   const base = simulate(baseEvents, baseUnits);
 
   // checkpoints
@@ -300,10 +312,10 @@ function analyse(state, sectionId, today){
     const dueUnits = units.filter(u => cp.key === 'F' ? true : u.due === cp.key || (cp.key==='X2' && u.due==='X1'));
     const lastIdx = Math.max(...dueUnits.map(u => units.indexOf(u)));
     const required = units.slice(0, lastIdx+1).reduce((s,u)=>s+u.hours,0);
-    const delivered = events.filter(e => e.date < cp.date).reduce((s,e)=>s+e.hours,0);
+    const delivered = events.filter(e => e.date < cp.date && e.chap !== 'REV').reduce((s,e)=>s+e.hours,0);
     const gap = Math.max(0, required - delivered);
-    const replaceable = st.filter(s => (s.status==='cancelled'||s.status==='holiday') && s.date < cp.date);
-    const online = replaceable.length * 2;
+    const replaceable = st.filter(s => ['cancelled','holiday','event'].includes(s.status) && s.date < cp.date);
+    const online = replaceable.length * WEEK_H;
     const cutRoom = cp.key === 'F' ? Math.max(0, MAX_CUT - cut) : 0;
     const level = gap <= 1e-9 ? 'good' : gap <= online + cutRoom ? 'warn' : 'bad';
     const late = dueUnits.filter(u => u.hours>0 && (!sim.finish[u.code] || sim.finish[u.code] >= cp.date)).map(u=>u.code);
@@ -312,12 +324,12 @@ function analyse(state, sectionId, today){
 
   // SPI
   const pastSlots = st.filter(s => !s.exam && s.date < today);
-  const PV = pastSlots.length * 2;
+  const PV = pastSlots.length * WEEK_H;
   const EV = pastSlots.reduce((s,x)=>s+x.hours,0) + makeups.filter(m=>m.date<today).reduce((s,m)=>s+(+m.hours||0),0);
   const spi = PV > 0 ? EV / PV : 1;
   const projected = events.filter(e => e.date <= lastDate).reduce((s,e)=>s+e.hours,0);
   const curWeek = Math.floor((parseD(today) - parseD(settings.startDate)) / DAY_MS / 7) + 1;
-  return {section, slots:st, events, sim, base, cps:cpRes, PV, EV, spi, projected, cut, units, makeups, curWeek, today};
+  return {section, ex, slots:st, events, sim, base, cps:cpRes, PV, EV, spi, projected, cut, units, makeups, curWeek, today};
 }
 
 function suggestMakeupDate(a, cp, settings){
@@ -353,10 +365,11 @@ function dateField(attrs, iso, dis){
 const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtH = n => (Math.round(n*10)/10).toLocaleString('th-TH');
 const REASONS = ['กิจกรรมมหาวิทยาลัย','วันหยุด','ประชุมผู้บริหาร','ไปราชการ','ลาป่วย/ลากิจ','อื่นๆ'];
-const STATUS_LABEL = {taught:'สอนแล้ว', online:'สอนออนไลน์แทน', partial:'สอนบางส่วน', cancelled:'งดสอน', holiday:'วันหยุด (คาดว่างด)', unlogged:'ยังไม่บันทึก', planned:'ตามแผน', exam:'สอบ'};
-const STATUS_TONE = {taught:'good', online:'info', partial:'warn', cancelled:'bad', holiday:'bad', unlogged:'neutral', planned:'neutral', exam:'acc'};
+const STATUS_LABEL = {taught:'สอนแล้ว', online:'สอนออนไลน์แทน', partial:'สอนบางส่วน', cancelled:'งดสอน', event:'งดสอน (คาดว่า)', holiday:'วันหยุด งดสอน', unlogged:'ยังไม่บันทึก', planned:'ตามแผน', exam:'สอบ'};
+const STATUS_TONE = {taught:'good', online:'info', partial:'warn', cancelled:'bad', event:'bad', holiday:'bad', unlogged:'neutral', planned:'neutral', exam:'acc'};
 const LEVEL_LABEL = {good:'ตามแผน', warn:'ล่าช้า ปิดได้โดยไม่เพิ่มคาบ', bad:'เสี่ยงไม่ครบ ต้องเพิ่มคาบ'};
 const unitByCode = c => UNITS.find(u => u.code === c);
+const secById = id => state.settings.sections.find(x => x.id === id) || state.settings.sections[0];
 
 function defaultState(){
   return {
@@ -414,18 +427,27 @@ async function save(){
   }finally{ saving = false; }
 }
 
+function moveExam(k, week){
+  week = Math.max(2, Math.min(16, week));
+  const sec = secById(curSec), ex = examWeeks(state.settings, sec), other = k === 'X1' ? 'X2' : 'X1';
+  if (ex[other] === week){ setSave('สัปดาห์นั้นมีสอบอีกรายการอยู่แล้ว'); render(); return; }
+  if (k === 'X1' && week >= ex.X2 || k === 'X2' && week <= ex.X1){ setSave('สอบครั้งที่ 1 ต้องมาก่อนสอบกลางภาค'); render(); return; }
+  sec[k === 'X1' ? 'x1Week' : 'x2Week'] = week;
+  commit(`ย้าย${k==='X1'?'สอบครั้งที่ 1':'สอบกลางภาค'}ไปสัปดาห์ ${week} (${sec.name})`);
+}
 function getLog(slotId){ return ((state.logs[curSec]||{})[slotId]) || null; }
 function setLog(slotId, patch){
   state.logs[curSec] = state.logs[curSec] || {};
   const cur = state.logs[curSec][slotId] || {};
   const next = Object.assign({}, cur, patch, {at:new Date().toISOString()});
-  if (!next.status){ delete state.logs[curSec][slotId]; } else state.logs[curSec][slotId] = next;
+  Object.keys(next).forEach(k => { if (next[k] === undefined || next[k] === '') delete next[k]; });
+  if (!next.status && !next.chap && !next.event && !next.note){ delete state.logs[curSec][slotId]; } else state.logs[curSec][slotId] = next;
 }
 
 /* ---- render helpers ---- */
 function pill(tone, text){ return `<span class="pill ${tone}">${esc(text)}</span>`; }
 function shortOf(c){ const o = (state.settings.unitNames||{})[c]; const u = unitByCode(c); return (o && o.trim()) || (u ? u.short : c); }
-function labelOf(c){ const m = /^C(\d+)$/.exec(c); return m ? `บทที่ ${m[1]} ${shortOf(c)}` : shortOf(c); }
+function labelOf(c){ if (c === 'REV') return 'ทบทวน / แบบฝึกหัด / อื่นๆ'; const m = /^C(\d+)$/.exec(c); return m ? `บทที่ ${m[1]} ${shortOf(c)}` : shortOf(c); }
 function codesHTML(codes, baseCodes){
   return `<div class="codes">${(codes||[]).map(c => {
     const u = unitByCode(c); const moved = baseCodes && !baseCodes.includes(c);
@@ -452,21 +474,19 @@ function alertsFor(a){
   const unl = a.slots.filter(s => s.status === 'unlogged');
   if (unl.length) out.push({tone:'warn', html:`<b>ยังไม่บันทึก ${unl.length} คาบที่ผ่านมาแล้ว</b> ระบบถือว่าสอนตามแผนไปก่อน <button class="btn small" data-go="timeline">บันทึกเลย</button>`});
   const soon = a.slots.filter(s => s.status === 'holiday' && s.date >= a.today && parseD(s.date) - parseD(a.today) <= 14*DAY_MS);
-  soon.filter((s,i)=>soon.findIndex(x=>x.date===s.date)===i).forEach(s => out.push({tone:'bad', html:`<b>${thDate(s.date,true)} ตรงวันหยุด</b> (${esc(holidayOn(state.settings,s.date).title)}) คาบสอนสัปดาห์ที่ ${s.week} วันนั้นจะงด`}));
+  soon.filter((s,i)=>soon.findIndex(x=>x.date===s.date)===i).forEach(s => out.push({tone:'bad', html:`<b>${thDate(s.date,true)} ตรงวันหยุด</b> (${esc(holidayOn(state.settings,s.date).title)}) สัปดาห์ที่ ${s.week} งดสอน`}));
   const gd = state.settings.gradeDue;
   if (gd){ const n = Math.round((parseD(gd) - parseD(a.today))/DAY_MS);
     if (n >= 0) out.push({tone: n <= 14 ? 'bad' : 'info', html:`<b>กำหนดส่งเกรด ${thDateY(gd)}</b> ${n===0?'วันนี้':`อีก ${n} วัน`}`});
   } else out.push({tone:'info', html:`ยังไม่ได้ใส่กำหนดส่งเกรดของภาคเรียนนี้ <button class="btn small" data-go="settings">ใส่วันที่</button>`});
   const later = a.slots.filter(s => s.status === 'holiday' && parseD(s.date) - parseD(a.today) > 14*DAY_MS);
-  if (later.length) out.push({tone:'info', html:`มีคาบที่ตรงวันหยุดล่วงหน้าอีก ${later.length} คาบ: ${[...new Set(later.map(s=>s.date))].map(d=>thDate(d,true)).join(', ')}`});
+  if (later.length) out.push({tone:'info', html:`มีสัปดาห์ที่ตรงวันหยุดล่วงหน้าอีก ${later.length} สัปดาห์: ${[...new Set(later.map(s=>s.date))].map(d=>thDate(d,true)).join(', ')}`});
   a.cps.forEach(cp => {
     const days = (parseD(cp.date) - parseD(a.today)) / DAY_MS;
     if (!cp.passed && cp.level !== 'good') out.push({tone: cp.level==='bad'?'bad':'warn', html:`<b>${esc(cp.name)} (${thDate(cp.date,true)}):</b> เนื้อหาขาด ${fmtH(cp.gap)} ชม. ${days<=7?'<b>เหลือไม่ถึง 7 วัน</b> ':''}<button class="btn small" data-go="catchup">ดูแผนชดเชย</button>`});
   });
-  ['A1','A2','A3'].forEach(c => {
-    const s = a.slots.find(x => (a.base.perEvent[x.id]||[]).includes(c));
-    if (s && (s.status==='holiday'||s.status==='cancelled')) out.push({tone:'warn', html:`<b>คาบแอป ${c}</b> ตามแผนอยู่ ${thDate(s.date,true)} ซึ่งงดสอน ระบบเลื่อนไปคาบถัดไปให้แล้ว ควรเป็นคาบในห้องเพราะต้องฝึกปฏิบัติ`});
-  });
+  ['X1','X2'].forEach(k => { const s = a.slots.find(x => x.exam === k); const h = s && holidayOn(state.settings, s.date);
+    if (h) out.push({tone:'bad', html:`<b>${k==='X1'?'สอบครั้งที่ 1':'สอบกลางภาค'} (สัปดาห์ ${s.week}) ตรงวันหยุด ${thDate(s.date,true)}</b> (${esc(h.title)}) ควรเลื่อนสอบในไทม์ไลน์ <button class="btn small" data-go="timeline">ไปไทม์ไลน์</button>`}); });
   if (a.projected < FLOOR_TOTAL) out.push({tone:'bad', html:`<b>ชั่วโมงสอนรวมคาดการณ์ ${fmtH(a.projected)} ชม.</b> ต่ำกว่าเกณฑ์ 15 สัปดาห์ (${FLOOR_TOTAL} ชม.)`});
   return out;
 }
@@ -510,7 +530,7 @@ function vCover(a){
       <h2>กลุ่มเรียนภาคเรียนนี้</h2>
       <div class="cover-list">${S.sections.map(x=>`<div class="cover-sec"><b>${esc(x.name)}</b><span class="small muted">${TH_DAYFULL[+x.lectureDay]||''} ${esc(x.time||'')}</span></div>`).join('')}</div>
       <h2>ใช้ทำอะไร</h2>
-      <ul class="cover-feat"><li>บันทึกคาบที่สอน งดสอน หรือสอนออนไลน์แทน</li><li>เตือนเมื่อเนื้อหาไม่ทันสอบครั้งที่ 1 สอบกลางภาค และสัปดาห์ที่ 16</li><li>เสนอแผนสอนชดเชยและข้อความแจ้งนักศึกษา</li><li>ติดตามคาบแนะนำแอป DrRachata: MA information for SMEs และกลุ่มที่มาปรึกษา</li></ul>
+      <ul class="cover-feat"><li>บันทึกคาบที่สอน งดสอน หรือสอนออนไลน์แทน</li><li>เตือนเมื่อเนื้อหาไม่ทันสอบครั้งที่ 1 สอบกลางภาค และสัปดาห์ที่ 16</li><li>เสนอแผนสอนชดเชยและข้อความแจ้งนักศึกษา</li><li>เลือกบทที่สอนจริงในแต่ละสัปดาห์ เลื่อนสอบ และจดบันทึก</li><li>ติดตามกลุ่มงานที่มาปรึกษา แยกตามห้องเรียน</li></ul>
       <div class="cover-cta">
         ${ok ? `<button class="btn primary" data-go="overview">เข้าสู่แอป</button><button class="btn" data-go="settings">ตั้งค่าภาคเรียน</button>`
              : `<button class="btn primary" data-go="settings">เริ่มตั้งค่าภาคเรียน</button><button class="btn" data-go="overview">ดูภาพรวม</button>`}
@@ -526,13 +546,13 @@ function vOverview(a){
   const pct = Math.min(100, a.EV / TEACH_TOTAL * 100);
   const planPct = Math.min(100, a.PV / TEACH_TOTAL * 100);
   const al = alertsFor(a);
-  const next = a.slots.find(s => s.date >= a.today && !s.exam);
+  const next = a.slots.find(s => s.date >= a.today && !s.exam && s.hours > 0);
   return `
   <section class="grid g4">
     <div class="stat"><span class="lbl">สัปดาห์ปัจจุบัน</span><span class="val">${a.curWeek<1?'–':Math.min(a.curWeek,17)}<span class="small muted"> / 16</span></span><span class="sub">วันนี้ ${thDateY(a.today)}</span></div>
     <div class="stat"><span class="lbl">ดัชนีความก้าวหน้า SPI</span><span class="val">${a.PV?a.spi.toFixed(2):'–'}</span><span class="sub">${pill(spiTone, spiTone==='good'?'ตามแผน':spiTone==='warn'?'ล่าช้าเล็กน้อย':'ล่าช้ามาก')} สอนแล้ว ${fmtH(a.EV)} จากแผน ${fmtH(a.PV)} ชม.</span></div>
     <div class="stat"><span class="lbl">ชั่วโมงสอนรวมคาดการณ์</span><span class="val">${fmtH(a.projected)}<span class="small muted"> / ${TEACH_TOTAL}</span></span><span class="sub">ขั้นต่ำ ${FLOOR_TOTAL} ชม. (15 สัปดาห์) ${a.cut?`· ตัดบทที่ 11 แล้ว ${fmtH(a.cut)} ชม.`:''}</span></div>
-    <div class="stat"><span class="lbl">คาบถัดไป</span><span class="val" style="font-size:1.1rem;font-family:var(--f-display)">${next?thDate(next.date,true):'–'}</span><span class="sub">${next?`สัปดาห์ ${next.week} · ${next.kind==='L'?'บรรยาย':'ปฏิบัติ'} · `:''}${next?codesHTML(a.sim.perEvent[next.id]):''}</span></div>
+    <div class="stat"><span class="lbl">คาบถัดไป</span><span class="val" style="font-size:1.1rem;font-family:var(--f-display)">${next?thDate(next.date,true):'–'}</span><span class="sub">${next?`สัปดาห์ ${next.week} · `:''}${next?codesHTML(a.sim.perEvent[next.id]):''}</span></div>
   </section>
   <section class="panel">
     <div class="formrow" style="justify-content:space-between"><h2>ความคืบหน้าเนื้อหา</h2><span class="small muted">เส้นดำ = ควรถึงตามแผน ณ วันนี้</span></div>
@@ -544,7 +564,7 @@ function vOverview(a){
       <div class="formrow" style="justify-content:space-between"><h3>${esc(cp.name)}</h3>${pill(cp.level, cp.passed && cp.level==='good' ? 'ผ่านแล้ว' : LEVEL_LABEL[cp.level])}</div>
       <p class="small muted">${cp.key==='F'?'สิ้นสุด':'วันสอบ'} ${thDateY(cp.key==='F'?addDays(cp.date,-1):cp.date)} (สัปดาห์ ${cp.week})</p>
       <p class="small">ต้องสอนให้ถึง ${fmtH(cp.required)} ชม. · คาดว่าจะถึง ${fmtH(Math.min(cp.delivered,cp.required))} ชม. ${cp.gap>0?`· <b>ขาด ${fmtH(cp.gap)} ชม.</b>`:''}</p>
-      ${cp.late.length?`<p class="small">หน่วยที่ยังไม่ทัน: ${cp.late.join(', ')}</p>`:''}
+      ${cp.late.length?`<p class="small">หน่วยที่ยังไม่ทัน: ${cp.late.map(labelOf).join(', ')}</p>`:''}
     </div>`).join('')}
   </section>
   <section class="panel">
@@ -553,52 +573,68 @@ function vOverview(a){
   </section>`;
 }
 
-function slotCell(a, s){
-  const baseCodes = a.base.perEvent[s.id] || [];
-  if (s.exam) return `<div class="slot">${pill('acc', s.exam==='X1'?'สอบครั้งที่ 1':'สอบกลางภาค')}</div>`;
-  const log = s.log || {};
+function weekRow(a, s){
+  const w = s.week, log = s.log || {}, dis = canWrite ? '' : 'disabled';
+  const hol = holidayOn(state.settings, s.date);
   const val = log.status || '';
-  const dis = canWrite ? '' : 'disabled';
-  return `<div class="slot">
+  const baseCodes = a.base.perEvent[s.id] || [];
+  const mk = a.makeups.filter(m => Math.floor((parseD(m.date)-parseD(state.settings.startDate))/DAY_MS/7)+1 === w);
+  const units = a.units.filter(u => u.hours > 0);
+  const planTxt = s.exam ? '' : hol ? `แผนเดิม: วันหยุด (${esc(hol.title)})` : `แผนเดิม: ${baseCodes.length ? baseCodes.map(c=>esc(labelOf(c))).join(', ') : '–'}`;
+  // column 3: content taught this week
+  const c3 = s.exam ? `<div class="slot">${pill('acc', s.exam==='X1'?'สอบครั้งที่ 1':'สอบกลางภาค')}</div>`
+    : `<div class="slot">
+      <select aria-label="เนื้อหาสัปดาห์ ${w}" data-slot="${s.id}" data-f="chap" ${dis} style="max-width:230px">
+        <option value="" ${!log.chap?'selected':''}>ตามลำดับ (อัตโนมัติ)</option>
+        ${units.map(u=>`<option value="${u.code}" ${log.chap===u.code?'selected':''}>${esc(labelOf(u.code))}</option>`).join('')}
+        <option value="REV" ${log.chap==='REV'?'selected':''}>ทบทวน / แบบฝึกหัด / อื่นๆ</option>
+      </select>
+      ${s.hours>0 ? codesHTML(a.sim.perEvent[s.id], baseCodes) : `<span class="small muted">ไม่มีการสอน</span>`}
+      <span class="small muted">${planTxt}</span>
+    </div>`;
+  // column 4: how the class went
+  const c4 = s.exam ? '' : `<div class="slot">
     <div class="row">${pill(STATUS_TONE[s.status], STATUS_LABEL[s.status])}</div>
     <div class="row">
-      <select aria-label="สถานะคาบ ${esc(s.id)}" data-slot="${s.id}" data-f="status" ${dis}>
+      <select aria-label="การสอนสัปดาห์ ${w}" data-slot="${s.id}" data-f="status" ${dis}>
         <option value="" ${!val?'selected':''}>– บันทึก –</option>
-        <option value="taught" ${val==='taught'?'selected':''}>สอนครบ</option>
+        <option value="taught" ${val==='taught'?'selected':''}>สอนครบ ${WEEK_H} ชม.</option>
         <option value="partial" ${val==='partial'?'selected':''}>สอนบางส่วน</option>
         <option value="online" ${val==='online'?'selected':''}>สอนออนไลน์แทน</option>
         <option value="cancelled" ${val==='cancelled'?'selected':''}>งดสอน</option>
       </select>
-      ${val==='partial'?`<input type="number" min="0" max="2" step="0.5" value="${esc(log.hours||1)}" style="width:64px" aria-label="ชั่วโมงที่สอน" data-slot="${s.id}" data-f="hours" ${dis}><span class="small muted">ชม.</span>`:''}
-      ${val==='cancelled'||val==='online'||val==='partial'?`<select aria-label="เหตุผล" data-slot="${s.id}" data-f="reason" ${dis}><option value="">เหตุผล...</option>${REASONS.map(r=>`<option ${log.reason===r?'selected':''}>${r}</option>`).join('')}</select>`:''}
-    </div>
-    ${codesHTML(a.sim.perEvent[s.id], baseCodes)}
+      ${val==='partial'?`<input type="number" min="0" max="${WEEK_H}" step="0.5" value="${esc(log.hours||2)}" style="width:64px" aria-label="ชั่วโมงที่สอน" data-slot="${s.id}" data-f="hours" ${dis}><span class="small muted">ชม.</span>`:''}
+    </div></div>`;
+  // column 5: holiday, meeting, other, or exam
+  const evVal = s.exam || log.event || (hol ? 'holiday' : '');
+  const c5 = `<div class="slot">
+    <select aria-label="เหตุการณ์สัปดาห์ ${w}" data-slot="${s.id}" data-f="event" ${dis} style="max-width:210px">
+      <option value="" ${!evVal?'selected':''}>– ไม่มี –</option>
+      ${Object.keys(EVENTS).map(k=>`<option value="${k}" ${evVal===k?'selected':''}>${EVENTS[k]}</option>`).join('')}
+      <option value="X1" ${evVal==='X1'?'selected':''}>${s.exam==='X1'?'สอบครั้งที่ 1':'ย้ายสอบครั้งที่ 1 มาสัปดาห์นี้'}</option>
+      <option value="X2" ${evVal==='X2'?'selected':''}>${s.exam==='X2'?'สอบกลางภาค':'ย้ายสอบกลางภาคมาสัปดาห์นี้'}</option>
+      ${s.exam?`<option value="next">เลื่อนสอบไปสัปดาห์ ${w+1}</option>`:''}
+    </select>
+    ${hol?`<span class="small" style="color:var(--bad)">${esc(hol.title)}</span>`:''}
+    ${log.event && !s.exam && !log.status && s.status==='event' ? `<span class="small muted">นับเป็นงดสอน ถ้าสอนออนไลน์แทน ให้เลือกในช่องการสอน</span>`:''}
   </div>`;
+  const c6 = mk.map(m=>`<div class="slot"><div class="row">${pill(m.mode==='online'?'info':'good', (m.mode==='online'?'ออนไลน์ ':'ชดเชย ')+thDate(m.date,true)+' · '+fmtH(+m.hours)+' ชม.')}${canWrite?`<button class="btn small" data-delmk="${esc(m.id)}" aria-label="ลบ">ลบ</button>`:''}</div>${codesHTML(a.sim.perEvent[m.id])}</div>`).join('');
+  const c7 = `<textarea class="note" rows="2" aria-label="Note สัปดาห์ ${w}" data-slot="${s.id}" data-f="note" placeholder="บันทึกเตือนความจำ" ${dis}>${esc(log.note||'')}</textarea>`;
+  return `<tr class="${a.curWeek===w?'now':''} ${s.exam?'exam':''} ${hol&&!s.exam?'hol':''}">
+    <td class="num">${w}</td><td style="white-space:nowrap">${thDate(s.date,true)}</td>
+    <td>${c3}</td><td>${c4}</td><td>${c5}</td><td>${c6}</td><td style="min-width:170px">${c7}</td></tr>`;
 }
 
 function vTimeline(a){
-  const rows = [];
-  for (let w=1; w<=16; w++){
-    const L = a.slots.find(s=>s.week===w&&s.kind==='L'), P = a.slots.find(s=>s.week===w&&s.kind==='P');
-    const mk = a.makeups.filter(m => { const wk = Math.floor((parseD(m.date)-parseD(state.settings.startDate))/DAY_MS/7)+1; return wk===w; });
-    const base = [...new Set([...(a.base.perEvent[L.id]||[]), ...(a.base.perEvent[P.id]||[])])];
-    rows.push(`<tr class="${a.curWeek===w?'now':''} ${L.exam?'exam':''}">
-      <td class="num">${w}</td>
-      <td>${thDate(L.date,true)}${P.date!==L.date?`<br>${thDate(P.date,true)}`:''}</td>
-      <td>${L.exam?pill('acc','สอบ'):codesHTML(base)}</td>
-      <td>${slotCell(a,L)}</td>
-      <td>${L.exam?'':slotCell(a,P)}</td>
-      <td>${mk.map(m=>`<div class="slot"><div class="row">${pill(m.mode==='online'?'info':'good', (m.mode==='online'?'ออนไลน์ ':'ชดเชย ')+thDate(m.date,true)+' · '+fmtH(+m.hours)+' ชม.')}${canWrite?`<button class="btn small" data-delmk="${esc(m.id)}" aria-label="ลบ">ลบ</button>`:''}</div>${codesHTML(a.sim.perEvent[m.id])}</div>`).join('')}</td>
-    </tr>`);
-  }
+  const rows = a.slots.map(s => weekRow(a, s));
   return `<section class="panel">
     <div class="formrow" style="justify-content:space-between"><h2>ไทม์ไลน์และบันทึกการสอน · ${esc(a.section.name)}</h2>
-    <div class="legend small">${pill('neutral','รหัส = หน่วยเนื้อหา')} <span class="code app">A</span><span class="muted">คาบแอป</span> <span class="code moved">C</span><span class="muted">เลื่อนจากแผนเดิม</span></div></div>
-    <p class="small muted">เลือกสถานะของแต่ละคาบหลังสอนเสร็จ ระบบเลื่อนเนื้อหาที่ค้างไปคาบถัดไปตามลำดับให้อัตโนมัติ คอลัมน์ "แผนเดิม" คือ baseline ที่ใช้เทียบ</p>
-    <div class="tbl-wrap"><table>
-      <thead><tr><th class="num">สัปดาห์</th><th>วันที่</th><th>แผนเดิม</th><th>คาบบรรยาย (2 ชม.)</th><th>คาบปฏิบัติ (2 ชม.)</th><th>คาบชดเชย / ออนไลน์เพิ่ม</th></tr></thead>
+    <div class="legend small"><span class="code moved">บทที่ n</span><span class="muted">เลื่อนจากแผนเดิม</span></div></div>
+    <p class="small muted">สัปดาห์ละ 1 คาบ ${WEEK_H} ชั่วโมง (บรรยายและแบบฝึกหัดไปพร้อมกัน) ช่อง "เนื้อหาที่สอน" ปล่อยเป็นอัตโนมัติได้ หรือเลือกบทที่สอนจริงเมื่อไม่เป็นไปตามแผน ระบบจะเลื่อนบทถัดไปให้เอง ช่อง "วันหยุด / ประชุม / สอบ" ใช้บอกเหตุงดสอนหรือย้ายสัปดาห์สอบ (มีผลเฉพาะกลุ่มนี้)</p>
+    <div class="tbl-wrap"><table class="tl">
+      <thead><tr><th class="num">สัปดาห์</th><th>วันที่</th><th>เนื้อหาที่สอน</th><th>การสอน (${WEEK_H} ชม.)</th><th>วันหยุด / ประชุม / สอบ</th><th>คาบชดเชย / ออนไลน์เพิ่ม</th><th>Note</th></tr></thead>
       <tbody>${rows.join('')}
-      <tr><td class="num">17</td><td colspan="5">สอบปลายภาค ตามตารางสอบของคณะ${state.settings.gradeDue?` · ส่งเกรดภายใน ${thDateY(state.settings.gradeDue)}`:''}</td></tr></tbody>
+      <tr><td class="num">17</td><td colspan="6">สอบปลายภาค ตามตารางสอบของคณะ${state.settings.gradeDue?` · ส่งเกรดภายใน ${thDateY(state.settings.gradeDue)}`:''}</td></tr></tbody>
     </table></div>
   </section>`;
 }
@@ -615,7 +651,7 @@ function vCatchup(a){
     const opts = [];
     opts.push(`<div class="opt ${recO?'rec':''}">
       <h4>O · สอนออนไลน์แทนคาบที่งด ${recO?pill('acc','แนะนำ'):''}</h4>
-      <p class="small">คาบที่งดก่อน${esc(cp.name)}: ${cp.replaceable.length?cp.replaceable.map(s=>thDate(s.date,true)+(s.kind==='L'?' (บรรยาย)':' (ปฏิบัติ)')).join(', '):'ไม่มี'}</p>
+      <p class="small">คาบที่งดก่อน${esc(cp.name)}: ${cp.replaceable.length?cp.replaceable.map(s=>`สัปดาห์ ${s.week} ${thDate(s.date,true)}`).join(', '):'ไม่มี'}</p>
       <p class="small muted">ปิดได้ ${fmtH(onlineCover)} จาก ${fmtH(cp.gap)} ชม. ตารางไม่เปลี่ยน</p>
       ${cp.replaceable.length && canWrite?`<div class="formrow">${cp.replaceable.map(s=>`<button class="btn small primary" data-online="${s.id}">ออนไลน์แทน ${thDate(s.date)}</button>`).join('')}</div>`:''}
     </div>`);
@@ -631,20 +667,21 @@ function vCatchup(a){
       <h4>B · ตัดเนื้อหาบทที่ 11 ${!recO?pill('acc','ใช้เมื่อจำเป็น'):''}</h4>
       <p class="small">ตัดได้อีก ${fmtH(cp.cutRoom)} ชม. (ตัดแล้ว ${fmtH(a.cut)} ชม.) ชั่วโมงสอนรวมต้องไม่ต่ำกว่า ${FLOOR_TOTAL} ชม.</p>
       ${canWrite && cp.cutRoom>0?`<button class="btn small" data-cut="${Math.min(cp.gap,cp.cutRoom)}">ตัด ${fmtH(Math.min(cp.gap,cp.cutRoom))} ชม.</button>`:''}
+      ${canWrite && a.cut>0?`<button class="btn small" data-uncut="1">คืนเนื้อหาบทที่ 11 ทั้งหมด</button>`:''}
     </div>`);
     else opts.push(`<div class="opt">
       <h4>D · เลื่อนสอบไปสัปดาห์ถัดไป</h4>
-      <p class="small">ปิดช่องว่างได้ แต่เนื้อหาหลังสอบจะเลื่อนตามและอาจไปขาดที่จุดตรวจสอบถัดไป ไม่แนะนำ</p>
-      ${canWrite?`<button class="btn small" data-movex="${cp.key}">เลื่อน${esc(cp.name)}เป็นสัปดาห์ ${cp.week+1}</button>`:''}
+      <p class="small">ใช้เมื่อสอนไม่ทันจริง สอบจะเลื่อนไป 1 สัปดาห์ และเนื้อหาหลังสอบเลื่อนตาม ตรวจจุดตรวจสอบถัดไปอีกครั้งหลังเลื่อน</p>
+      ${canWrite?`<button class="btn small" data-movex="${cp.key}">เลื่อน${esc(cp.name)}เป็นสัปดาห์ ${cp.week+1} (กลุ่มนี้)</button>`:''}
     </div>`);
     return `<section class="panel">
       <div class="formrow" style="justify-content:space-between"><h2>${esc(cp.name)} · ${thDate(cp.date,true)}</h2>${pill(cp.level, LEVEL_LABEL[cp.level])}</div>
-      <p>ต้องสอนให้ถึง ${fmtH(cp.required)} ชม. ก่อนจุดนี้ แต่ตามตารางปัจจุบันจะสอนได้ ${fmtH(cp.delivered)} ชม. <b>ขาด ${fmtH(cp.gap)} ชม.</b> หน่วยที่ยังไม่ทัน: ${cp.late.join(', ')||'–'}</p>
+      <p>ต้องสอนให้ถึง ${fmtH(cp.required)} ชม. ก่อนจุดนี้ แต่ตามตารางปัจจุบันจะสอนได้ ${fmtH(cp.delivered)} ชม. <b>ขาด ${fmtH(cp.gap)} ชม.</b> หน่วยที่ยังไม่ทัน: ${cp.late.map(labelOf).join(', ')||'–'}</p>
       <div class="opts">${opts.join('')}</div>
       ${openAll.length>1?`<p class="small muted">จุดตรวจสอบถัดไปที่ได้รับผลกระทบด้วย: ${openAll.slice(1).map(c=>esc(c.name)+' (ขาด '+fmtH(c.gap)+' ชม.)').join(', ')} ส่วนใหญ่จะหายเองเมื่อปิดช่องว่างที่จุดนี้</p>`:''}
     </section>`;
   });
-  return `${blocks.join('') || `<section class="panel"><h2>ไม่มีช่องว่างที่ต้องชดเชย</h2><p class="muted">ทุกจุดตรวจสอบที่ยังมาไม่ถึงสอนได้ครบตามตารางปัจจุบัน เมื่อบันทึกคาบงด ระบบจะเสนอทางเลือกที่นี่</p></section>`}
+  return `${blocks.join('') || `<section class="panel"><h2>ไม่มีช่องว่างที่ต้องชดเชย</h2><p class="muted">ทุกจุดตรวจสอบที่ยังมาไม่ถึงสอนได้ครบตามตารางปัจจุบัน เมื่อบันทึกคาบงด ระบบจะเสนอทางเลือกที่นี่</p>${canWrite && a.cut>0?`<p class="small">ตอนนี้ตัดบทที่ 11 ไว้ ${fmtH(a.cut)} ชม. <button class="btn small" data-uncut="1">คืนเนื้อหาบทที่ 11</button></p>`:''}</section>`}
   <section class="panel">
     <h2>ข้อความประกาศถึงนักศึกษา</h2>
     <p class="small muted">สร้างจากคาบงด คาบออนไลน์ และคาบชดเชยของกลุ่มนี้ แก้ไขได้ก่อนคัดลอกไปโพสต์ใน Google Classroom หรือกลุ่ม Facebook</p>
@@ -659,51 +696,27 @@ function vCatchup(a){
 
 function noticeText(a){
   const lines = [];
-  const changed = a.slots.filter(s => s.date >= addDays(a.today,-14) && ['cancelled','holiday','online'].includes(s.status));
+  const changed = a.slots.filter(s => s.date >= addDays(a.today,-14) && ['cancelled','holiday','event','online'].includes(s.status));
   const mks = a.makeups.filter(m => m.date >= a.today);
   if (!changed.length && !mks.length) return `แจ้งนักศึกษารายวิชา${state.settings.courseName} (${state.settings.courseCode}) ${a.section.name}\nตารางเรียนเป็นไปตามแผนการสอน ไม่มีการเปลี่ยนแปลงในช่วงนี้`;
   lines.push(`แจ้งนักศึกษารายวิชา${state.settings.courseName} (${state.settings.courseCode}) ${a.section.name}`);
   changed.forEach(s => {
-    const what = (a.base.perEvent[s.id]||[]).map(c=>unitByCode(c).title.replace(/^บทที่ (\d+) .*/, 'บทที่ $1')).join(', ');
-    if (s.status==='online') lines.push(`- ${thDateY(s.date)} คาบ${s.kind==='L'?'บรรยาย':'ปฏิบัติ'} เรียนออนไลน์แทนการเรียนในห้อง (${what}) ดูคลิปและส่งแบบฝึกหัดใน Google Classroom`);
-    else lines.push(`- ${thDateY(s.date)} งดเรียนคาบ${s.kind==='L'?'บรรยาย':'ปฏิบัติ'}${s.status==='holiday'?' (วันหยุด)':s.log&&s.log.reason?` (${s.log.reason})`:''}`);
+    const what = (a.sim.perEvent[s.id]||a.base.perEvent[s.id]||[]).map(c=>labelOf(c)).join(', ');
+    if (s.status==='online') lines.push(`- ${thDateY(s.date)} เรียนออนไลน์แทนการเรียนในห้อง (${what}) ดูคลิปและส่งแบบฝึกหัดใน Google Classroom`);
+    else lines.push(`- ${thDateY(s.date)} งดเรียน${s.status==='holiday'?' (วันหยุด)':s.log&&s.log.event&&EVENTS[s.log.event]?` (${EVENTS[s.log.event]})`:''}`);
   });
-  mks.forEach(m => lines.push(`- ${thDateY(m.date)} ${m.mode==='online'?'เรียนออนไลน์เพิ่ม':'เรียนชดเชยในห้อง'} ${fmtH(+m.hours)} ชม. หัวข้อ: ${(a.sim.perEvent[m.id]||[]).join(', ')||'ตามที่แจ้ง'}`));
-  lines.push('เนื้อหาทั้งหมดยังครบตามแนวการสอน และสอบตามกำหนดเดิม');
+  mks.forEach(m => lines.push(`- ${thDateY(m.date)} ${m.mode==='online'?'เรียนออนไลน์เพิ่ม':'เรียนชดเชยในห้อง'} ${fmtH(+m.hours)} ชม. หัวข้อ: ${(a.sim.perEvent[m.id]||[]).map(labelOf).join(', ')||'ตามที่แจ้ง'}`));
+  lines.push(`สอบครั้งที่ 1 สัปดาห์ที่ ${a.ex.X1} (${thDateY(a.slots.find(x=>x.week===a.ex.X1).date)}) และสอบกลางภาคสัปดาห์ที่ ${a.ex.X2} (${thDateY(a.slots.find(x=>x.week===a.ex.X2).date)})`);
   return lines.join('\n');
 }
 
-const APP_MODULES = {
-  A1:['แนวคิดแอปและการตัดสินใจที่แอปช่วย','เปิดข้อมูลตัวอย่าง 1 ชุด (เช่น ร้านกาแฟ)','บันทึก/ส่งออก/นำเข้าข้อมูล','เชื่อมกับขั้นตอนงานกลุ่ม 6 ขั้น','การระบุสถานะตัวเลข F / R / E ตาม rubric'],
-  A2:['บันทึกต้นทุนจริงของธุรกิจกลุ่ม','แยก FC / VC / MC และแยกต้นทุนผสม','อ่านจุดคุ้มทุน (หน่วย/บาท) และ MOS','ยอดขายเพื่อกำไรเป้าหมาย','What-if อย่างน้อย 3 สถานการณ์','ส่งไฟล์ส่งออกจากแอปเข้า Google Classroom'],
-  A3:['ต้นทุนฐานกิจกรรม (ABC)','งบประมาณ','การตั้งราคา','กำไรส่วนงาน','Feasibility: NPV, IRR, Payback','ตรวจความสมเหตุสมผลของตัวเลขก่อนใส่รายงาน'],
-};
 function vApp(a){
   const groups = state.groups || [];
   const rooms = (state.settings.classrooms||[]).filter(Boolean);
   if (gFilter && !rooms.includes(gFilter)) gFilter = '';
   const shown = groups.map((g,i)=>({g,i})).filter(x => !gFilter || x.g.room === gFilter)
     .sort((x,y) => (rooms.indexOf(x.g.room)+1||99) - (rooms.indexOf(y.g.room)+1||99) || x.i - y.i);
-  const sessions = ['A1','A2','A3'].map(c => {
-    const u = unitByCode(c);
-    const slotId = Object.keys(a.sim.perEvent).find(k => a.sim.perEvent[k].includes(c));
-    const ev = a.events.find(e => e.id === slotId);
-    const baseId = Object.keys(a.base.perEvent).find(k => a.base.perEvent[k].includes(c));
-    const baseSlot = a.slots.find(s=>s.id===baseId);
-    const moved = ev && baseSlot && ev.date !== baseSlot.date;
-    const done = (state.appDone||{})[curSec+':'+c] || {};
-    return `<div class="panel">
-      <div class="formrow" style="justify-content:space-between"><h3>${esc(u.title)}</h3>${pill(moved?'warn':'acc', ev?`${thDate(ev.date,true)} · ${u.hours} ชม.`:'ยังไม่มีคาบ')}</div>
-      ${moved?`<p class="small">เลื่อนจากแผนเดิม ${thDate(baseSlot.date,true)}</p>`:''}
-      <div class="list">${APP_MODULES[c].map((t,i)=>`<label class="chk small"><input type="checkbox" data-mod="${c}:${i}" ${done[i]?'checked':''} ${canWrite?'':'disabled'}><span>${esc(t)}</span></label>`).join('')}</div>
-    </div>`;
-  }).join('');
-  return `<section class="panel">
-    <div class="formrow" style="justify-content:space-between"><h2>แอป DrRachata: MA information for SMEs</h2>
-    ${state.settings.appUrl && /^https:\/\//.test(state.settings.appUrl) ? `<a class="btn small primary" href="${esc(state.settings.appUrl)}" target="_blank" rel="noopener">เปิดแอป</a>` : '<span class="small muted">ใส่ลิงก์แอปได้ที่หน้าตั้งค่า</span>'}</div>
-    <p class="small muted">คาบแอปใช้ชั่วโมงปฏิบัติ สอนออนไลน์แทนได้แต่ไม่แนะนำ เพราะนักศึกษาต้องลงมือกับข้อมูลธุรกิจของกลุ่ม ติ๊กหัวข้อที่สาธิตแล้วในแต่ละครั้ง (แยกตามกลุ่มเรียน)</p>
-  </section>
-  <section class="grid g3">${sessions}</section>
+  return `
   <section class="panel">
     <div class="formrow" style="justify-content:space-between"><h2>กลุ่มงานที่มาปรึกษา (${shown.length}${gFilter?' จาก '+groups.length:''} กลุ่ม)</h2>
     <div class="formrow"><label for="gFilter" class="small muted">แสดง</label><select id="gFilter"><option value="">ทุกห้อง</option>${rooms.map(r=>`<option ${gFilter===r?'selected':''}>${esc(r)}</option>`).join('')}</select></div></div>
@@ -712,12 +725,13 @@ function vApp(a){
       <select id="gRoom" aria-label="ห้องเรียน"><option value="">ห้องเรียน...</option>${rooms.map(r=>`<option ${gFilter===r?'selected':''}>${esc(r)}</option>`).join('')}</select>
       <input type="text" id="gBiz" placeholder="กลุ่มสินค้า/ธุรกิจ เช่น ร้านกาแฟ" aria-label="กลุ่มสินค้า/ธุรกิจ" style="flex:1 1 180px">
       <button class="btn small primary" id="gAdd">เพิ่มกลุ่ม</button></div>`:''}
-    ${shown.length?`<div class="tbl-wrap"><table><thead><tr><th>กลุ่มงาน</th><th>ห้องเรียน</th><th>กลุ่มสินค้า/ธุรกิจ</th><th>มาปรึกษาล่าสุด</th><th>A2 ส่งไฟล์ต้นทุน/จุดคุ้มทุน</th><th>A3 ส่งไฟล์ ABC/Feasibility</th><th>คลิปนำเสนอ</th><th></th></tr></thead><tbody>
+    ${shown.length?`<div class="tbl-wrap"><table><thead><tr><th>กลุ่มงาน</th><th>ห้องเรียน</th><th>กลุ่มสินค้า/ธุรกิจ</th><th>มาปรึกษาล่าสุด</th><th>ส่งคลิปนำเสนอแล้ว</th><th>หมายเหตุ</th><th></th></tr></thead><tbody>
     ${shown.map(({g,i})=>`<tr><td>${esc(g.name)}</td>
       <td><select data-grpf="${i}:room" aria-label="ห้องเรียน" ${canWrite?'':'disabled'}><option value="">–</option>${rooms.concat(g.room&&!rooms.includes(g.room)?[g.room]:[]).map(r=>`<option ${g.room===r?'selected':''}>${esc(r)}</option>`).join('')}</select></td>
       <td><input type="text" value="${esc(g.biz||'')}" data-grpf="${i}:biz" aria-label="กลุ่มสินค้า/ธุรกิจ" style="min-width:140px" ${canWrite?'':'disabled'}></td>
       <td>${dateField(`data-grpf="${i}:met" aria-label="วันที่มาปรึกษา"`, g.met||'', canWrite?'':'disabled')}</td>
-      ${['a2','a3','clip'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-grp="${i}:${k}" ${g[k]?'checked':''} ${canWrite?'':'disabled'}></td>`).join('')}
+      <td><input type="checkbox" aria-label="ส่งคลิป" data-grp="${i}:clip" ${g.clip?'checked':''} ${canWrite?'':'disabled'}></td>
+      <td><input type="text" value="${esc(g.note||'')}" data-grpf="${i}:note" aria-label="หมายเหตุ" style="min-width:140px" ${canWrite?'':'disabled'}></td>
       <td>${canWrite?`<button class="btn small" data-delg="${i}">ลบ</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>`:'<p class="muted small">ยังไม่มีกลุ่มงาน เพิ่มชื่อกลุ่ม ห้องเรียน และกลุ่มสินค้า/ธุรกิจ เมื่อนักศึกษามาปรึกษา</p>'}
   </section>`;
@@ -757,12 +771,11 @@ function vSettings(a){
     <label for="sProg">สาขาวิชา</label><input type="text" id="sProg" value="${esc(s.program||'')}" style="flex:1 1 160px" ${dis}></div>
     <div class="formrow"><label for="sStart">วันเปิดภาค (สัปดาห์ที่ 1)</label>${dateField('id="sStart"', s.startDate, dis)}
     <label for="sGrade">กำหนดส่งเกรด</label>${dateField('id="sGrade"', s.gradeDue||'', dis)}
-    <label for="sX1">สอบครั้งที่ 1 สัปดาห์</label><input type="number" id="sX1" min="2" max="15" value="${esc(s.x1Week)}" style="width:64px" ${dis}>
+    <label for="sX1">สอบครั้งที่ 1 สัปดาห์ (ค่าเริ่มต้นทุกกลุ่ม)</label><input type="number" id="sX1" min="2" max="15" value="${esc(s.x1Week)}" style="width:64px" ${dis}>
     <label for="sX2">สอบกลางภาค สัปดาห์</label><input type="number" id="sX2" min="3" max="15" value="${esc(s.x2Week)}" style="width:64px" ${dis}></div>
     <div class="formrow"><label for="sCh7">บทที่ 7 ออกสอบ</label><select id="sCh7" ${dis}><option value="X2" ${s.ch7Due==='X2'?'selected':''}>สอบกลางภาค</option><option value="F" ${s.ch7Due==='F'?'selected':''}>สอบปลายภาค</option></select>
     <label for="sMax">ชดเชยได้ไม่เกิน (ชม./สัปดาห์)</label><input type="number" id="sMax" min="1" max="8" value="${esc(s.maxMakeupPerWeek)}" style="width:64px" ${dis}></div>
     <div class="formrow"><label for="sRooms">ห้องเรียนที่สอน (คั่นด้วย ,)</label><input type="text" id="sRooms" value="${esc((s.classrooms||[]).join(', '))}" placeholder="บช.บ.2/1, บช.บ.2/2" style="flex:1 1 260px" ${dis}></div>
-    <div class="formrow"><label for="sApp">ลิงก์แอป DrRachata</label><input type="url" id="sApp" value="${esc(s.appUrl)}" placeholder="https://..." style="flex:1 1 260px" ${dis}></div>
   </section>
   <section class="panel">
     <h2>กลุ่มเรียน</h2>
@@ -809,7 +822,8 @@ main.addEventListener('click', async e => {
   const d = t.dataset;
   if (d.go){ tab = d.go; try{localStorage.setItem('mtt-tab',tab)}catch(err){} render(); window.scrollTo(0,0); return; }
   if (!canWrite) return;
-  if (d.online){ setLog(d.online, {status:'online', reason:(getLog(d.online)||{}).reason || (holidayOn(state.settings, analyse(state,curSec,today).slots.find(s=>s.id===d.online).date)?'วันหยุด':'')}); commit(`ตั้งคาบ ${d.online} เป็นสอนออนไลน์แทน`); return; }
+  if (d.online){ setLog(d.online, {status:'online'}); commit(`ตั้งสัปดาห์ ${d.online.slice(1)} เป็นสอนออนไลน์แทน`); return; }
+  if (d.uncut){ state.cuts[curSec] = 0; commit('คืนเนื้อหาบทที่ 11'); return; }
   if (d.addmk){
     const date = dVal('mkd-'+d.addmk), h = +document.getElementById('mkh-'+d.addmk).value, mode = document.getElementById('mkm-'+d.addmk).value;
     if (!date || !(h>0)) return;
@@ -818,7 +832,7 @@ main.addEventListener('click', async e => {
   }
   if (d.delmk){ state.makeups[curSec] = (state.makeups[curSec]||[]).filter(m=>m.id!==d.delmk); commit('ลบคาบชดเชย'); return; }
   if (d.cut){ state.cuts[curSec] = Math.min(MAX_CUT, (state.cuts[curSec]||0) + (+d.cut)); commit(`ตัดเนื้อหาบทที่ 11 ${fmtH(+d.cut)} ชม.`); return; }
-  if (d.movex){ const k = d.movex==='X1'?'x1Week':'x2Week'; state.settings[k] = +state.settings[k] + 1; commit(`เลื่อน${d.movex==='X1'?'สอบครั้งที่ 1':'สอบกลางภาค'}ไปสัปดาห์ ${state.settings[k]} (ทุกกลุ่มเรียน)`); return; }
+  if (d.movex){ const ex = examWeeks(state.settings, secById(curSec)); moveExam(d.movex, ex[d.movex] + 1); return; }
   if (t.id === 'copyNotice'){
     const txt = document.getElementById('notice').value; const msg = document.getElementById('copyMsg');
     try{ await navigator.clipboard.writeText(txt); msg.textContent = 'คัดลอกแล้ว'; }catch(err){ const ta = document.getElementById('notice'); ta.focus(); ta.select(); msg.textContent = 'กด Ctrl+C / ⌘C เพื่อคัดลอก'; }
@@ -838,7 +852,7 @@ main.addEventListener('click', async e => {
     const oldTerm = old.settings.termLabel;
     state.archives = (state.archives||[]).concat({term:oldTerm, key});
     state.settings.termLabel = pendingNewTerm.term; state.settings.startDate = pendingNewTerm.start; state.settings.gradeDue = pendingNewTerm.grade || '';
-    state.settings.holidays = []; state.settings.configured = false; state.settings.x1Week = 6; state.settings.x2Week = 12;
+    state.settings.holidays = []; state.settings.configured = false; state.settings.x1Week = 6; state.settings.x2Week = 12; state.settings.sections.forEach(x => { delete x.x1Week; delete x.x2Week; });
     state.logs = {}; state.makeups = {}; state.cuts = {}; state.appDone = {}; state.groups = []; state.history = [];
     pendingNewTerm = null; commit(`เริ่มภาคเรียน ${state.settings.termLabel} (เก็บสำเนา ${oldTerm})`); return;
   }
@@ -862,30 +876,65 @@ main.addEventListener('change', e => {
   }
   if (!canWrite) return;
   if (d.slot){
-    if (d.f === 'status'){ setLog(d.slot, {status:t.value, hours: t.value==='partial'?1:undefined}); commit(t.value?`บันทึกคาบ ${d.slot}: ${STATUS_LABEL[t.value]}`:`ล้างบันทึกคาบ ${d.slot}`); }
+    const wk = +d.slot.slice(1);
+    if (d.f === 'status'){ setLog(d.slot, {status:t.value, hours: t.value==='partial'?2:undefined}); commit(t.value?`สัปดาห์ ${wk}: ${STATUS_LABEL[t.value]}`:`ล้างบันทึกสัปดาห์ ${wk}`); }
     else if (d.f === 'hours'){ setLog(d.slot, {hours:+t.value}); commit(); }
-    else if (d.f === 'reason'){ setLog(d.slot, {reason:t.value}); commit(); }
+    else if (d.f === 'chap'){ setLog(d.slot, {chap:t.value||undefined}); commit(`สัปดาห์ ${wk}: เนื้อหา ${t.value?labelOf(t.value):'ตามลำดับ'}`); }
+    else if (d.f === 'note'){ setLog(d.slot, {note:t.value.trim()||undefined}); commit(); }
+    else if (d.f === 'event'){
+      const v = t.value, ex = examWeeks(state.settings, secById(curSec));
+      const isExam = ex.X1 === wk ? 'X1' : ex.X2 === wk ? 'X2' : null;
+      if (v === 'X1' || v === 'X2'){ if (isExam !== v) moveExam(v, wk); return; }
+      if (v === 'next' && isExam){ moveExam(isExam, wk + 1); return; }
+      if (isExam){ render(); setSave('สัปดาห์นี้เป็นสัปดาห์สอบ เลือกย้ายสอบไปสัปดาห์อื่นก่อน'); return; }
+      setLog(d.slot, {event:v||undefined}); commit(v?`สัปดาห์ ${wk}: ${EVENTS[v]}`:`สัปดาห์ ${wk}: ไม่มีเหตุการณ์`);
+    }
     return;
   }
-  if (d.mod){ const [c,i] = d.mod.split(':'); state.appDone = state.appDone||{}; const k = curSec+':'+c; state.appDone[k] = Object.assign({}, state.appDone[k]||{}, {[i]:t.checked}); commit(); return; }
+  if (false && d.mod){ const [c,i] = d.mod.split(':'); state.appDone = state.appDone||{}; const k = curSec+':'+c; state.appDone[k] = Object.assign({}, state.appDone[k]||{}, {[i]:t.checked}); commit(); return; }
   if (t.id === 'gFilter'){ gFilter = t.value; render(); return; }
-  if (d.grpf){ const [i,k] = d.grpf.split(':'); state.groups[+i][k] = k==='biz' ? t.value.trim() : t.value; commit(); return; }
+  if (d.grpf){ const [i,k] = d.grpf.split(':'); state.groups[+i][k] = (k==='biz'||k==='note') ? t.value.trim() : t.value; commit(); return; }
   if (d.grp){ const [i,k] = d.grp.split(':'); state.groups[+i][k] = t.checked; commit(); return; }
   if (d.uname){ state.settings.unitNames = Object.assign({}, state.settings.unitNames, {[d.uname]: t.value.trim()}); commit(); return; }
   if (d.hrs){ state.settings.hoursOverride = Object.assign({}, state.settings.hoursOverride, {[d.hrs]: t.value}); commit(`แก้ชั่วโมง ${d.hrs} เป็น ${t.value}`); return; }
   if (d.sec){ const [i,f] = d.sec.split(':'); state.settings.sections[+i][f] = (f==='lectureDay'||f==='practiceDay') ? +t.value : t.value; commit(); return; }
   if (t.id === 'sRooms'){ state.settings.classrooms = t.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean); commit('แก้รายชื่อห้องเรียน'); return; }
-  const map = {sTerm:'termLabel', sCode:'courseCode', sName:'courseName', sInst:'instructor', sUni:'university', sProg:'program', sX1:'x1Week', sX2:'x2Week', sCh7:'ch7Due', sMax:'maxMakeupPerWeek', sApp:'appUrl'};
-  if (map[t.id]){ const f = map[t.id]; state.settings[f] = ['x1Week','x2Week','maxMakeupPerWeek'].includes(f) ? +t.value : t.value; commit(`ตั้งค่า ${f}`); }
+  const map = {sTerm:'termLabel', sCode:'courseCode', sName:'courseName', sInst:'instructor', sUni:'university', sProg:'program', sX1:'x1Week', sX2:'x2Week', sCh7:'ch7Due', sMax:'maxMakeupPerWeek'};
+  if (map[t.id]){ const f = map[t.id]; state.settings[f] = ['x1Week','x2Week','maxMakeupPerWeek'].includes(f) ? +t.value : t.value;
+    if (f==='x1Week'||f==='x2Week') state.settings.sections.forEach(x => { delete x[f]; });
+    commit(`ตั้งค่า ${f}`); }
 });
 
 /* ---- boot ---- */
+/* v8: lecture (w{n}L) and practice (w{n}P) logs of 2 h each become one weekly log w{n} of 4 h. */
+const REASON_EVENT = {'วันหยุด':'holiday','ประชุมผู้บริหาร':'meeting','กิจกรรมมหาวิทยาลัย':'activity','ไปราชการ':'official','ลาป่วย/ลากิจ':'leave','อื่นๆ':'other'};
+function migrateLogs(st){
+  Object.keys(st.logs).forEach(sid => {
+    const L = st.logs[sid] || {}; if (!Object.keys(L).some(k => /^w\d+[LP]$/.test(k))) return;
+    const out = {};
+    Object.keys(L).forEach(k => { if (!/^w\d+[LP]$/.test(k)) out[k] = L[k]; });
+    for (let w = 1; w <= 16; w++){
+      const a = L[`w${w}L`], b = L[`w${w}P`]; if (!a && !b) continue;
+      const side = x => !x ? 2 : (x.status==='taught'||x.status==='online') ? 2 : x.status==='partial' ? Math.max(0, Math.min(2, +x.hours||0)) : 0;
+      const logged = [a,b].filter(Boolean), H = side(a) + side(b);
+      const reason = (logged.find(x => x.reason)||{}).reason;
+      const rec = {at:(logged[logged.length-1]||{}).at || new Date().toISOString()};
+      if (H >= 4) rec.status = logged.some(x => x.status==='online') ? 'online' : 'taught';
+      else if (H <= 0) rec.status = 'cancelled';
+      else { rec.status = 'partial'; rec.hours = H; }
+      if (reason && REASON_EVENT[reason]) rec.event = REASON_EVENT[reason];
+      out[`w${w}`] = Object.assign(rec, out[`w${w}`] || {});
+    }
+    st.logs[sid] = out;
+  });
+}
 function normalise(s){
   const d = defaultState();
   const out = Object.assign({}, d, s || {});
   out.settings = Object.assign({}, d.settings, (s||{}).settings || {});
   if (!out.settings.sections || !out.settings.sections.length) out.settings.sections = d.settings.sections;
   ['logs','makeups','cuts'].forEach(k => { out[k] = out[k] || {}; });
+  migrateLogs(out);
   return out;
 }
 try { const ls = localStorage.getItem('mtt-state'); if (ls) state = normalise(JSON.parse(ls)); } catch(e){}
