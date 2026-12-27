@@ -435,13 +435,18 @@ function moveExam(k, week){
   sec[k === 'X1' ? 'x1Week' : 'x2Week'] = week;
   commit(`ย้าย${k==='X1'?'สอบระหว่างภาคครั้งที่ 1':'สอบระหว่างภาคครั้งที่ 2'}ไปสัปดาห์ ${week} (${sec.name})`);
 }
+function lastUpto(beforeWeek){
+  const L = state.logs[curSec] || {};
+  for (let w = (beforeWeek||17) - 1; w >= 1; w--){ const l = L['w'+w]; if (l && l.upto) return {week:w, text:l.upto}; }
+  return null;
+}
 function getLog(slotId){ return ((state.logs[curSec]||{})[slotId]) || null; }
 function setLog(slotId, patch){
   state.logs[curSec] = state.logs[curSec] || {};
   const cur = state.logs[curSec][slotId] || {};
   const next = Object.assign({}, cur, patch, {at:new Date().toISOString()});
   Object.keys(next).forEach(k => { if (next[k] === undefined || next[k] === '') delete next[k]; });
-  if (!next.status && !next.chap && !next.event && !next.note){ delete state.logs[curSec][slotId]; } else state.logs[curSec][slotId] = next;
+  if (!next.status && !next.chap && !next.event && !next.note && !next.upto){ delete state.logs[curSec][slotId]; } else state.logs[curSec][slotId] = next;
 }
 
 /* ---- render helpers ---- */
@@ -500,6 +505,7 @@ function chapProgress(a){
   const total = chaps.filter(u => u.hours > 0).length;
   return `<p style="margin:10px 0 2px"><b>สอนจบแล้ว ${done.length} จาก ${total} บท:</b> ${done.length ? done.map(u => esc(labelOf(u.code))).join(', ') : 'ยังไม่มี'}</p>
     ${doing.length ? `<p class="small" style="margin:0">กำลังสอน: ${doing.map(u => esc(labelOf(u.code))).join(', ')}</p>` : ''}
+    ${(() => { const up = lastUpto(17); return up ? `<p class="small" style="margin:6px 0 0;padding:8px 10px;background:var(--soft,#eef4f1);border-radius:8px"><b>สอนถึงล่าสุด (สัปดาห์ ${up.week}):</b> ${esc(up.text)}<br><span class="muted">สัปดาห์ถัดไปเริ่มต่อจากจุดนี้</span></p>` : `<p class="small muted" style="margin:6px 0 0">ยังไม่ได้บันทึก "สอนถึง" ในไทม์ไลน์</p>`; })()}
     <div class="chaps" aria-label="สถานะรายบท">${chaps.map(u => `<span class="chap ${st(u)}" title="${esc(u.title)}">${esc(labelOf(u.code))}</span>`).join('')}</div>
     <p class="small muted" style="margin-top:8px">สีเข้ม = สอนจบแล้ว · กรอบสี = กำลังสอน · สีจาง = ยังไม่ถึง</p>`;
 }
@@ -621,10 +627,14 @@ function weekRow(a, s){
     ${log.event && !s.exam && !log.status && s.status==='event' ? `<span class="small muted">นับเป็นงดสอน ถ้าสอนออนไลน์แทน ให้เลือกในช่องการสอน</span>`:''}
   </div>`;
   const c6 = mk.map(m=>`<div class="slot"><div class="row">${pill(m.mode==='online'?'info':'good', (m.mode==='online'?'ออนไลน์ ':'ชดเชย ')+thDate(m.date,true)+' · '+fmtH(+m.hours)+' ชม.')}${canWrite?`<button class="btn small" data-delmk="${esc(m.id)}" aria-label="ลบ">ลบ</button>`:''}</div>${codesHTML(a.sim.perEvent[m.id])}</div>`).join('');
+  const prevUp = lastUpto(w);
+  // show "continue from" only on the first teaching week after the last note
+  const showPrev = prevUp && !log.upto && !s.exam && s.hours > 0 && a.slots.filter(x => x.week > prevUp.week && x.week < w).every(x => x.exam || x.hours <= 0);
+  const c5b = `${showPrev ? `<span class="small" style="display:block;margin-bottom:4px;color:var(--acc,#0f5c4d)"><b>เริ่มต่อจากสัปดาห์ ${prevUp.week}:</b> ${esc(prevUp.text)}</span>` : ''}<textarea class="note" rows="3" aria-label="สอนถึงหัวข้อไหน สัปดาห์ ${w}" data-slot="${s.id}" data-f="upto" placeholder="สอนถึงหัวข้อไหน เหลืออะไร" ${dis}>${esc(log.upto||'')}</textarea>`;
   const c7 = `<textarea class="note" rows="2" aria-label="Note สัปดาห์ ${w}" data-slot="${s.id}" data-f="note" placeholder="บันทึกเตือนความจำ" ${dis}>${esc(log.note||'')}</textarea>`;
   return `<tr class="${a.curWeek===w?'now':''} ${s.exam?'exam':''} ${hol&&!s.exam?'hol':''}">
     <td class="num">${w}</td><td style="white-space:nowrap">${thDate(s.date,true)}</td>
-    <td>${c3}</td><td>${c4}</td><td>${c5}</td><td>${c6}</td><td style="min-width:170px">${c7}</td></tr>`;
+    <td>${c3}</td><td>${c4}</td><td>${c5}</td><td style="min-width:210px">${c5b}</td><td>${c6}</td><td style="min-width:170px">${c7}</td></tr>`;
 }
 
 function vTimeline(a){
@@ -632,11 +642,11 @@ function vTimeline(a){
   return `<section class="panel">
     <div class="formrow" style="justify-content:space-between"><h2>ไทม์ไลน์และบันทึกการสอน · ${esc(a.section.name)}</h2>
     <div class="legend small"><span class="code moved">บทที่ n</span><span class="muted">เลื่อนจากแผนเดิม</span></div></div>
-    <p class="small muted">สัปดาห์ละ 1 คาบ ${WEEK_H} ชั่วโมง (บรรยายและแบบฝึกหัดไปพร้อมกัน) ช่อง "เนื้อหาที่สอน" ปล่อยเป็นอัตโนมัติได้ หรือเลือกบทที่สอนจริงเมื่อไม่เป็นไปตามแผน ระบบจะเลื่อนบทถัดไปให้เอง ช่อง "วันหยุด / ประชุม / สอบ" ใช้บอกเหตุงดสอนหรือย้ายสัปดาห์สอบ (มีผลเฉพาะกลุ่มนี้)</p>
+    <p class="small muted">สัปดาห์ละ 1 คาบ ${WEEK_H} ชั่วโมง (บรรยายและแบบฝึกหัดไปพร้อมกัน) ช่อง "เนื้อหาที่สอน" ปล่อยเป็นอัตโนมัติได้ หรือเลือกบทที่สอนจริงเมื่อไม่เป็นไปตามแผน ระบบจะเลื่อนบทถัดไปให้เอง ช่อง "วันหยุด / ประชุม / สอบ" ใช้บอกเหตุงดสอนหรือย้ายสัปดาห์สอบ (มีผลเฉพาะกลุ่มนี้) ช่อง "สอนถึง" จดว่าสอนถึงหัวข้อไหนและเหลืออะไร แถวถัดไปจะแสดงจุดที่ต้องเริ่มต่อ</p>
     <div class="tbl-wrap"><table class="tl">
-      <thead><tr><th class="num">สัปดาห์</th><th>วันที่</th><th>เนื้อหาที่สอน</th><th>การสอน (${WEEK_H} ชม.)</th><th>วันหยุด / ประชุม / สอบ</th><th>คาบชดเชย / ออนไลน์เพิ่ม</th><th>Note</th></tr></thead>
+      <thead><tr><th class="num">สัปดาห์</th><th>วันที่</th><th>เนื้อหาที่สอน</th><th>การสอน (${WEEK_H} ชม.)</th><th>วันหยุด / ประชุม / สอบ</th><th>สอนถึง (หัวข้อ / เหลืออะไร)</th><th>คาบชดเชย / ออนไลน์เพิ่ม</th><th>Note</th></tr></thead>
       <tbody>${rows.join('')}
-      <tr><td class="num">17</td><td colspan="6">สอบปลายภาค ตามตารางสอบของคณะ${state.settings.gradeDue?` · ส่งเกรดภายใน ${thDateY(state.settings.gradeDue)}`:''}</td></tr></tbody>
+      <tr><td class="num">17</td><td colspan="7">สอบปลายภาค ตามตารางสอบของคณะ${state.settings.gradeDue?` · ส่งเกรดภายใน ${thDateY(state.settings.gradeDue)}`:''}</td></tr></tbody>
     </table></div>
   </section>`;
 }
@@ -892,6 +902,7 @@ main.addEventListener('change', e => {
         setLog(d.slot, {chap:v||undefined}); moveExam(isExam, nx); return;
       }
       setLog(d.slot, {chap:v||undefined}); commit(`สัปดาห์ ${wk}: เนื้อหา ${t.value?labelOf(t.value):'ตามลำดับ'}`); }
+    else if (d.f === 'upto'){ setLog(d.slot, {upto:t.value.trim()||undefined}); commit(); }
     else if (d.f === 'note'){ setLog(d.slot, {note:t.value.trim()||undefined}); commit(); }
     else if (d.f === 'event'){
       const v = t.value, ex = examWeeks(state.settings, secById(curSec));
